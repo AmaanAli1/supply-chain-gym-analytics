@@ -1,0 +1,205 @@
+24/7 Fitness Supply Chain Project - Amaan Ali
+
+Goal: Build a simple system to track what supplies the gyms order and what the warehouse keeps in stock.
+
+Start small:
+- Make a list of the gym supplies we track
+- Then plan how to store that info
+
+Supplies to Track:
+------------------
+Consumables (used daily)
+- Sanitizer bottles
+- Paper towels
+- Cleaning spray
+- Protein Shakes
+- Towels 
+
+Equipment (long-term items)
+- Dumbbells
+- Barbells
+- Benches
+- Resistance bands
+- Mats
+
+Maintenance items
+- Air filters
+- Light bulbs
+- Machine Cables 
+- Cleaning solution drums
+
+Information to track for each supply item:
+------------------------------------------
+- Item name (e.g., Sanitizer Bottle)
+- Category (Consumable, Equipment, Maintenance)
+- Quantity on hand (how many we currently have)
+- Reorder point (when we should restock)
+- Supplier name (who we buy it from)
+- Lead time (how long the supplier takes to deliver)
+- Unit cost (how much each item costs)
+
+Where supplies are stored:
+--------------------------
+- Central Warehouse: keeps all main inventory in bulk.
+- Each Gym Location: only holds a small amount of stock (delivered from the warehouse).
+- If a gym runs low, then send a restock request to the warehouse.
+- The warehouse orders more from suppliers when stock gets low.
+
+Gym Locations:
+- Toronto Downtown
+- Ottawa Centre
+- Mississauaga West
+- Hamilton North
+- London East
+- Kitchener Central
+- Windsor South
+- Kingston West
+- Barrie North
+- Sudbury Central
+
+Suppliers:
+----------
+Consumables:
+- Northstar Hygiene Co. (sanitizers, towels, cleaning sprays)
+- CleanFit Supplies Ltd. (paper towels, cleaning liquids)
+
+Equipment:
+- IronEdge Fitness Gear (dumbbells, barbells, benches)
+- ProMotion Fitness Co. (resistance bands, mats)
+
+Maintenance:
+- Fix-It Gym Parts (machine cables, air filters)
+- BrightLite Maintenance (light bulbs, cleaning solution drums)
+
+Main Records:
+-------------
+
+1. Products
+    - Lists of every supply item we track (e.g., Sanitizer, Dumbbell, Towel)
+    - Fields: product_id, product_name, category, unit_cost, safety_stock
+
+2. Suppliers
+    - Who we buy items from
+    - Fields: supplier_id, supplier_name, lead_time_days, contact_info
+
+3. Warehouse inventory
+    - How much stock is currently in the warehouse
+    - Fields: product_id, on_hand_qty, reorder_point, last_updated
+
+4. Gym Locations
+    - All the 24/7 Fitness locations we ship to 
+    - Fields: location_id, location_name, region, type
+
+5. Purchase Orders
+    - Orders from the warehouse to suppliers (incoming stock)
+    - Fields: po_id, supplier_id, product_id, order_data, promised_data, received_date, qty_ordered, qty_received, status
+
+6. Gym Orders
+    - Orders from each gym to the warehouse (outgoing stock)
+    - Fields: order_id, location_id, product_id, order_date, ship_date, qty_requested, qty_allocated, status
+
+How everything flows (system overview):
+---------------------------------------
+
+1. Supplier -> Warehouse 
+    - The warehouse places purchase orders with suppliers when stock runs low.
+    - Each purcahse order includes product, quantity, and expected delivery date.
+    - When suppliers deliver, the warehouse updates "qty_received" and inventory levels go up.
+
+2. Warehouse -> Gym
+    - Each gym monitors its own supplies.
+    - When stock runs low, the gym submits a "gym order" to the warehouse.
+    - The warehouse checks inventory, allocates available stock, and ships it out.
+    - Once shipped, "qty_allocated" is recorded, and warehouse stock decreases.
+
+3. Inventory Updates 
+    - Every time items are received from a supplier or shipped to a gym, inventory changes.
+    - "on_hand_qty" in the Warehouse Inventory record is updated.
+    - If "on_hand_qty" drops below the "reorder_point", a new purchase order is created.
+
+4. Tracking & KPIs
+    - Supplier performance: compare promised vs. received dates for on-time %
+    - Warehouse stock: monitor low stock and turnover
+    - Gym fulfillment: measure how much of each gym order was fully shipped (fill rate)
+
+How the records connect (relationships):
+----------------------------------------
+
+- Each Product is supplied by one or more Suppliers.
+- Each Supplier provides many Products.
+
+- The Warehouse Inventory references Producrts (to track on_hand_qty for each SKU).
+
+- Each Purchase Order references:
+    -> one Supplier (who it's from)
+    -> one Product (what is being ordered)
+    -> and updates Warehouse Inventory when received.
+
+- Each Gym Order references:
+    -> one Gym Location (who requested the iten)
+    -> one Product (what the gym needs)
+    -> and updates Warehouse Inventory when shipped.
+
+- Gym Locations do not hold detailed inventory in this version - they just make requests.
+- Warehouse Inventory always represents current central stock.
+
+So basically:
+Suppliers -> (Purchase Orders) -> Warehouse -> (Gym Orders) -> Gyms 
+
+Future Machine Learning / AI Goals:
+-----------------------------------
+
+1. Demand Forecasting
+    - Predict future weekly demand for consumables (like sanitizers, towels, protein shakes).
+    - Use historical gym orders as training data.
+    - Helps the warehouse reorder items proactively before stock runs out.
+
+2. Supplier Reliability Prediction
+    - Use past purchase orders to predict if a supplier will deliver late.
+    - Features: historical lead time, on-time %, product category, quantity size.
+
+3. Smart Reorder System (AI Assistant)
+    - Automatically suggest purchase orders based on predicted demand and current stock.
+    - Could include a chat-bot style assitant: "Hey Warehouse, you're running low on towels. Shall I reorder?"
+
+4. Gym Demand Clustering
+    - Group gyms with similar usage patterns (urban vs suburban).
+    - Helps optimize stock distribution and replenishment frequency.
+
+5. Anomaly Dection
+    - Detect unexpected spikes or drops in gym orders (e.g., seasonal patterns, equipment issues).
+
+Key Performance Indicators (KPIs)
+---------------------------------
+
+1. Low-Stock Items (Reorder Alerts)
+    - What it answers: Which SKUs are at risk of stockout at the warehouse?
+    - Definition: items where on_hand_qty ≤ max(reorder_point, safety_stock).
+    - Data needed: inventory.on_hand_qty, inventory.reorder_point, products.safety_stock.
+    - Output columns: SKU, Product Name, On-hand, Reorder Point, Safety Stock.
+    - Target/Action: if true -> create/expedite a purchase order.
+
+2. Order Fill Rate % (Gym Orders)
+    - What it answers: Are gyms receiving what they requested?
+    - Definition: Fill Rate % = sum(qty_allocated) / sum(qty_requested) * 100 over a period.
+    - Grain: overall, by gym, and by SKU.
+    - Data needed: gym_orders.qty_requested, gym_orders.qty_allocated.
+    - Target: ≥ 95% (consumables). Anything lower signals stock or process issues.
+
+3. Supplier On-Time Delivery %
+    - What it answers: How long do suppliers really take?
+    - Definition: Lead Time = received_date - order_date (days), averaged per supplier.
+    - Data needed: gym_orders.ship_date (or order_date if no ship), qty_allocated, SKU.
+    - Use: Drives forecasting v2; even without ML, a 4-week moving average is a strong baseline.
+
+What to capture (min fields) so these KPIs work:
+    - Inventory: sky, on_hand_qty, reorder_point, last_updated
+    - Gym Orders (lines): order_date, ship_date, location_code, sku, qty_ordered, qty_received
+    - Reference: Product (sku, product_name category, safety_stock), Suppliers (supplier_name, lead_time_days), Locations (location_code, location_name, region, type)
+
+How we'll present them later (visualize easily):
+    - Low-Stock: table view + conditional formatting (red if true).
+    - Fill Rate %: card (overall) + bar by gym + bar by SKU.
+    - Supplier On-Time %: bar chart by supplier, sorted desc.
+    - Lead Time: bar/line per supplier (actual vs expected).
+    - Weekly Demand: line chart per SKU (slicer).

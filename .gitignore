@@ -1,0 +1,14 @@
+# Virtual environment
+.venv/
+.vscode/
+
+# Cache & temp
+__pycache__/
+*.pyc
+
+# DB + Excel outputs
+outputs/*.xlsx
+
+# System files
+.DS_Store
+Thumbs.db
